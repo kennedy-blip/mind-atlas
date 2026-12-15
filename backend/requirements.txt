@@ -1,0 +1,9 @@
+# MIND-ATLAS backend — Python reference analyzer.
+#
+# Intentionally EMPTY of third-party dependencies: mind_graph.py and
+# test_mind_graph.py use only the Python 3.12 standard library
+# (json, sys, unittest). The production app never runs Python — this
+# package is the CI verification reference that must stay byte-identical
+# with src/lib/graph/GraphEngineMirror.js.
+#
+# Runtime: Python >= 3.12 (CI); compatible with 3.11+ locally.

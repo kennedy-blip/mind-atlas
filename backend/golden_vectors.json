@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "description": "Golden vectors for the MIND-ATLAS deterministic graph audit. Inputs are fixtures; expected findings are static and must never be rewritten at runtime.",
+  "vectors": [
+    {
+      "name": "valid_tree",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Solar Garden" },
+          { "id": "panels", "title": "Panels" },
+          { "id": "batteries", "title": "Batteries" },
+          { "id": "inverters", "title": "Inverters" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "panels", "type": "parent" },
+          { "id": "e2", "fromId": "root", "toId": "batteries", "type": "parent" },
+          { "id": "e3", "fromId": "panels", "toId": "inverters", "type": "parent" }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "one_orphan",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "child", "title": "Child" },
+          { "id": "lonely", "title": "Lonely" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "child", "type": "parent" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "ORPHAN_NODE",
+          "severity": "WARNING",
+          "subject_id": "lonely",
+          "related_id": "",
+          "message": "Node lonely has no valid incident edges."
+        },
+        {
+          "rule_id": "UNREACHABLE_NODE",
+          "severity": "WARNING",
+          "subject_id": "lonely",
+          "related_id": "",
+          "message": "Node lonely is not reachable from the root through parent edges."
+        }
+      ]
+    },
+    {
+      "name": "dangling_edge",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "child", "title": "Child" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "child", "type": "parent" },
+          { "id": "e2", "fromId": "child", "toId": "ghost", "type": "reference" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "DANGLING_EDGE",
+          "severity": "ERROR",
+          "subject_id": "e2",
+          "related_id": "ghost",
+          "message": "Edge e2 references missing node ghost."
+        }
+      ]
+    },
+    {
+      "name": "self_link_and_duplicate",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "a", "title": "A" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "a", "type": "parent" },
+          { "id": "e2", "fromId": "a", "toId": "a", "type": "related" },
+          { "id": "e3", "fromId": "root", "toId": "a", "type": "parent" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "DUPLICATE_EDGE",
+          "severity": "WARNING",
+          "subject_id": "e3",
+          "related_id": "e1",
+          "message": "Edge e3 duplicates edge e1."
+        },
+        {
+          "rule_id": "SELF_LINK",
+          "severity": "ERROR",
+          "subject_id": "e2",
+          "related_id": "a",
+          "message": "Edge e2 connects node a to itself."
+        }
+      ]
+    },
+    {
+      "name": "two_node_parent_cycle",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "a", "title": "A" },
+          { "id": "b", "title": "B" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "a", "type": "parent" },
+          { "id": "e2", "fromId": "a", "toId": "b", "type": "parent" },
+          { "id": "e3", "fromId": "b", "toId": "a", "type": "parent" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "MULTIPLE_PARENTS",
+          "severity": "ERROR",
+          "subject_id": "a",
+          "related_id": "",
+          "message": "Node a has multiple incoming parent edges: e1, e3."
+        },
+        {
+          "rule_id": "PARENT_CYCLE",
+          "severity": "ERROR",
+          "subject_id": "a",
+          "related_id": "",
+          "message": "Parent cycle detected among nodes: a, b."
+        }
+      ]
+    },
+    {
+      "name": "multiple_parents",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "p1", "title": "P1" },
+          { "id": "p2", "title": "P2" },
+          { "id": "child", "title": "Child" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "p1", "type": "parent" },
+          { "id": "e2", "fromId": "root", "toId": "p2", "type": "parent" },
+          { "id": "e3", "fromId": "p1", "toId": "child", "type": "parent" },
+          { "id": "e4", "fromId": "p2", "toId": "child", "type": "parent" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "MULTIPLE_PARENTS",
+          "severity": "ERROR",
+          "subject_id": "child",
+          "related_id": "",
+          "message": "Node child has multiple incoming parent edges: e3, e4."
+        }
+      ]
+    },
+    {
+      "name": "crosslink_reachability_gap",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "a", "title": "A" },
+          { "id": "b", "title": "B" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "a", "type": "parent" },
+          { "id": "e2", "fromId": "b", "toId": "a", "type": "reference" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "UNREACHABLE_NODE",
+          "severity": "WARNING",
+          "subject_id": "b",
+          "related_id": "",
+          "message": "Node b is not reachable from the root through parent edges."
+        }
+      ]
+    },
+    {
+      "name": "missing_root",
+      "input": {
+        "rootNodeId": "ghost_root",
+        "nodes": [
+          { "id": "a", "title": "A" },
+          { "id": "b", "title": "B" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "a", "toId": "b", "type": "parent" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "MISSING_ROOT",
+          "severity": "ERROR",
+          "subject_id": "ghost_root",
+          "related_id": "",
+          "message": "Workspace root node is missing."
+        }
+      ]
+    },
+    {
+      "name": "unknown_edge_type",
+      "input": {
+        "rootNodeId": "root",
+        "nodes": [
+          { "id": "root", "title": "Root" },
+          { "id": "a", "title": "A" }
+        ],
+        "edges": [
+          { "id": "e1", "fromId": "root", "toId": "a", "type": "parent" },
+          { "id": "e2", "fromId": "root", "toId": "a", "type": "teleports" }
+        ]
+      },
+      "expected": [
+        {
+          "rule_id": "UNKNOWN_EDGE_TYPE",
+          "severity": "ERROR",
+          "subject_id": "e2",
+          "related_id": "",
+          "message": "Edge e2 has unsupported type 'teleports'."
+        }
+      ]
+    }
+  ]
+}

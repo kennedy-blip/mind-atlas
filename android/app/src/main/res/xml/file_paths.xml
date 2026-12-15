@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider paths for MIND-ATLAS.
+  GraphSharePlugin writes temporary share payloads into the app cache
+  directory (mind-atlas-shares) and exposes them with temporary read grants
+  only. No broad storage permissions are requested.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="mind_atlas_shares" path="mind-atlas-shares/" />
+    <cache-path name="my_cache_images" path="." />
+    <external-path name="my_images" path="." />
+</paths>
