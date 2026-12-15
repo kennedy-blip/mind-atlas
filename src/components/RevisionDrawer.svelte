@@ -106,6 +106,12 @@
 
     <section aria-label="Revision diff">
       <h2>Graph diff</h2>
+      {#if !atlas.can('revisionDiff')}
+        <p class="empty">
+          Revision diff unlocks with the PRO role — a local interface preference.
+          Saving, listing, and restoring revisions stay available to every role.
+        </p>
+      {:else}
       <div class="diff-controls">
         <select aria-label="Compare from revision" bind:value={pickA}>
           <option value="">A…</option>
@@ -172,6 +178,7 @@
         </ul>
       {:else}
         <p class="empty">Pick two snapshots and press Compare. Nodes and edges are matched by stable IDs.</p>
+      {/if}
       {/if}
     </section>
   </div>

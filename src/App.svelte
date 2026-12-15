@@ -304,6 +304,12 @@
             {s.sync?.mode === 'SIMULATOR' ? 'SIMULATOR ACTIVE — NO NETWORK REQUESTS' : s.sync?.mode === 'REMOTE' ? (s.sync?.statusLabel ?? 'REMOTE') : 'LOCAL ONLY'}
           </span>
 
+          {#if s.exportProgress.active}
+            <span class="export-chip" role="status" aria-live="polite">
+              ⟳ {s.exportProgress.label} {s.exportProgress.percent}%
+            </span>
+          {/if}
+
           <span class="role-chip" title="Local interface preference — never an account or a paywall">
             ROLE:
             <button type="button" class="role-pick" aria-haspopup="menu" aria-expanded={roleMenu} onclick={() => (roleMenu = !roleMenu)}>
@@ -784,6 +790,17 @@
   .sync-chip.sim {
     color: var(--edge-ref);
     border-style: dashed;
+  }
+  .export-chip {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 3px 9px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   .role-chip {
     position: relative;

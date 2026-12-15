@@ -57,6 +57,7 @@
     oninput={apply}
   />
 
+  {#if atlas.can('advancedFilters')}
   <div class="filters" role="group" aria-label="Search filters">
     <label>
       Kind
@@ -94,6 +95,9 @@
       </select>
     </label>
   </div>
+  {:else}
+    <p class="locked-note">Advanced filters (kind, tag, edge type, connectivity) unlock with the PRO role — plain search stays open to everyone.</p>
+  {/if}
 
   <div class="results" role="listbox" aria-label="Search results">
     {#if s.searchResults.length === 0}

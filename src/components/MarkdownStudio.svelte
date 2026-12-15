@@ -201,6 +201,45 @@
         {/if}
       {/if}
 
+      {#if s.markdownImportResult}
+        <h2>Last import result</h2>
+        <div class="import-result" role="status">
+          <p>
+            Mode: <strong>{s.markdownImportResult.mode}</strong> ·
+            created <strong>{s.markdownImportResult.created}</strong> node(s) ·
+            <strong>{s.markdownImportResult.edges}</strong> edge(s)
+          </p>
+          {#if s.markdownImportResult.warnings?.length}
+            <ul class="warnings">
+              {#each s.markdownImportResult.warnings as w, i (`imp-${i}`)}
+                <li class={w.level}>{w.level === 'error' ? '✖' : '▲'} {w.message}</li>
+              {/each}
+            </ul>
+          {/if}
+          {#if s.markdownImportResult.resolutions?.length}
+            <h3>Wikilink resolutions</h3>
+            <table class="res-table">
+              <thead><tr><th scope="col">Link</th><th scope="col">From</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                {#each s.markdownImportResult.resolutions as r, i (`imp-res-${i}`)}
+                  <tr>
+                    <td><code>[[{r.target}]]</code></td>
+                    <td>{r.fromTitle}</td>
+                    <td class="st-{r.status}">
+                      {r.status}
+                      {#if r.status === 'ambiguous'}— matches: {r.matchTitles.join(', ')}{/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+          {#if s.markdownImportResult.appendixAmbiguous?.length}
+            <p class="warn-line">▲ {s.markdownImportResult.appendixAmbiguous.length} appendix relationship line(s) could not resolve both titles and were skipped.</p>
+          {/if}
+        </div>
+      {/if}
+
       {#if exportPanel}
         <h2>Export loss report</h2>
         <ul class="loss" role="status">
@@ -468,6 +507,28 @@
   .muted {
     color: var(--text-muted);
     font-size: 12.5px;
+  }
+  .import-result {
+    border: 1px solid color-mix(in srgb, var(--ok) 50%, var(--refract));
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: color-mix(in srgb, var(--ok) 7%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .import-result h3 {
+    margin: 6px 0 0;
+    font-size: 11.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .warn-line {
+    margin: 0;
+    color: var(--warn);
+    font-size: 12px;
   }
   .modal-backdrop {
     position: fixed;
