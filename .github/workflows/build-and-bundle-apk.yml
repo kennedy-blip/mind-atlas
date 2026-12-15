@@ -1,0 +1,166 @@
+name: Build and Bundle APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      # 1. Checkout, then the zero-TypeScript guard IMMEDIATELY — before any
+      #    toolchain setup or dependency installation.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Zero-TypeScript guard (must run first)
+        run: node scripts/verify-no-ts.js
+
+      # 2. Toolchains
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 3. Parity tests (Python reference vs JS mirror vs static golden vectors)
+      - name: Python/JavaScript parity tests
+        run: npm run test:parity
+
+      # 4. Reproducible install from the committed lockfile
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Stack audit
+        run: npm run audit:stack
+
+      # 5. Vercel web build (must succeed WITHOUT Python at runtime —
+      #    Python is only the CI verification reference)
+      - name: Web build (Vite)
+        run: npm run build
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: mind-atlas-web
+          path: dist/
+          retention-days: 14
+
+      # 6. Capacitor sync + Gradle release build
+      - name: Sync native assets
+        run: npx cap sync android
+
+      - name: Build release APK (Gradle)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      # 7. Measure the ACTUAL artifact: path, byte length, SHA-256, signing.
+      #    Never prints expected success output — every value comes from the
+      #    bytes Gradle produced, and the step fails if they are missing.
+      - name: Inspect actual APK artifact
+        id: apk
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          if [ -z "${APK_PATH}" ] || [ ! -f "${APK_PATH}" ]; then
+            echo "::error::No APK was produced by assembleRelease"
+            exit 1
+          fi
+          BYTE_LENGTH="$(stat -c%s "${APK_PATH}")"
+          SHA256="$(sha256sum "${APK_PATH}" | cut -d' ' -f1)"
+          BASENAME="$(basename "${APK_PATH}")"
+
+          # Signing status: a real signature must be verifiable, not assumed.
+          SIGNED="false"
+          if command -v apksigner >/dev/null 2>&1; then
+            if apksigner verify --print-certs "${APK_PATH}" >/dev/null 2>&1; then
+              SIGNED="true"
+            fi
+          fi
+
+          echo "path=${APK_PATH}" >> "$GITHUB_OUTPUT"
+          echo "basename=${BASENAME}" >> "$GITHUB_OUTPUT"
+          echo "bytes=${BYTE_LENGTH}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "signed=${SIGNED}" >> "$GITHUB_OUTPUT"
+
+          echo "APK artifact report"
+          echo "  filename:    ${BASENAME}"
+          echo "  path:        ${APK_PATH}"
+          echo "  byte length: ${BYTE_LENGTH}"
+          echo "  sha256:      ${SHA256}"
+          echo "  signed:      ${SIGNED} (unsigned unless a verified signing step ran)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mind-atlas-apk-${{ steps.apk.outputs.sha256 }}
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 30
+
+      - name: Publish artifact manifest (filename, size, checksum, signing, release tag)
+        run: |
+          set -euo pipefail
+          mkdir -p public/artifacts
+          APP_VERSION="$(node -p "require('./package.json').version")"
+          RELEASE_TAG="v${APP_VERSION}"
+          cat > public/artifacts/manifest.json <<EOF
+          {
+            "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts",
+            "version": "${APP_VERSION}",
+            "buildType": "release",
+            "gitTag": "${RELEASE_TAG}",
+            "filename": "${{ steps.apk.outputs.basename }}",
+            "byteLength": ${{ steps.apk.outputs.bytes }},
+            "checksumSha256": "${{ steps.apk.outputs.sha256 }}",
+            "signed": ${{ steps.apk.outputs.signed }},
+            "signedBy": null,
+            "ciRunUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+            "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          echo "Manifest written (release tag ${RELEASE_TAG}):"
+          cat public/artifacts/manifest.json
+
+      - name: Upload artifact manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: mind-atlas-artifact-manifest
+          path: public/artifacts/manifest.json
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          {
+            echo "## MIND-ATLAS RELEASE APK build"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Release tag | \`v$(node -p "require('./package.json').version")\` |"
+            echo "| Build type | release |"
+            echo "| Filename | \`${{ steps.apk.outputs.basename }}\` |"
+            echo "| Byte length | ${{ steps.apk.outputs.bytes }} |"
+            echo "| SHA-256 | \`${{ steps.apk.outputs.sha256 }}\` |"
+            echo "| Signed | ${{ steps.apk.outputs.signed }} |"
+            echo ""
+            echo "The RELEASE APK above was uploaded as a workflow artifact. An unsigned build must be signed with \`apksigner\` before installation."
+          } >> "$GITHUB_STEP_SUMMARY"

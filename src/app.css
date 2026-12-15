@@ -1,0 +1,254 @@
+/**
+ * MIND-ATLAS visual system — four themes, frosted glass with opaque fallback,
+ * one-pixel refractive borders, inline SVG feTurbulence grain at 3.5% opacity,
+ * four Z layers (workspace / floating tools / drawers / dialogs-toasts), and
+ * full reduced-motion support.
+ */
+
+:root {
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --refract-width: 1px;
+  --grain-opacity: 0.035;
+  --z-workspace: 1;
+  --z-tools: 20;
+  --z-drawers: 40;
+  --z-dialogs: 85;
+}
+
+/* ---------------------------------------------------------- Dark Obsidian */
+:root,
+[data-theme='obsidian'] {
+  --bg: #080b12;
+  --panel: #121a2a;
+  --text: #e6ecf7;
+  --text-muted: #8b96ad;
+  --accent: #7aa2ff;
+  --accent-strong: #5b7cfa;
+  --ok: #4ecf8b;
+  --warn: #f0b64c;
+  --danger: #ff6b6b;
+  --demo: #ffd166;
+  --focus: #9db8ff;
+  --input-bg: #0d1320;
+  --btn-bg: #162033;
+  --glass: rgba(16, 22, 36, 0.72);
+  --glass-fallback: #101624;
+  --node-bg: #121a2a;
+  --node-stroke: #33415e;
+  --edge-parent: #5f7194;
+  --edge-ref: #7aa2ff;
+  --edge-derived: #b48cff;
+  --edge-related: #8b96ad;
+  --path: #46e0c8;
+  --shader-glow: #5b7cfa;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------- Daylight Frost */
+[data-theme='daylight'] {
+  --bg: #f4f7fb;
+  --panel: #ffffff;
+  --text: #101725;
+  --text-muted: #5b6779;
+  --accent: #2f66d0;
+  --accent-strong: #1f4fae;
+  --ok: #1f8f52;
+  --warn: #a86a00;
+  --danger: #c7352f;
+  --demo: #8a6400;
+  --focus: #1f4fae;
+  --input-bg: #ffffff;
+  --btn-bg: #ffffff;
+  --glass: rgba(255, 255, 255, 0.78);
+  --glass-fallback: #ffffff;
+  --node-bg: #ffffff;
+  --node-stroke: #24324a;
+  --edge-parent: #43506a;
+  --edge-ref: #2f66d0;
+  --edge-derived: #7449c4;
+  --edge-related: #5b6779;
+  --path: #0e8f83;
+  --shader-glow: #2f66d0;
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------- Darkroom Ember */
+/* restrained amber/red tuned to a 615–625nm-equivalent visual range */
+[data-theme='ember'] {
+  --bg: #12100e;
+  --panel: #1e1a16;
+  --text: #f5e6d8;
+  --text-muted: #b39a82;
+  --accent: #ff9a4d;
+  --accent-strong: #e07a2f;
+  --ok: #d9a441;
+  --warn: #ffb35c;
+  --danger: #ff6b4a;
+  --demo: #ffcf8a;
+  --focus: #ffb35c;
+  --input-bg: #17130f;
+  --btn-bg: #241d17;
+  --glass: rgba(30, 26, 22, 0.76);
+  --glass-fallback: #1a1512;
+  --node-bg: #1e1a16;
+  --node-stroke: #6b4a33;
+  --edge-parent: #8a6a4f;
+  --edge-ref: #ff9a4d;
+  --edge-derived: #e0a35c;
+  --edge-related: #b39a82;
+  --path: #ffb35c;
+  --shader-glow: #d9642a;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------- Eco-Glass */
+[data-theme='eco'] {
+  --bg: #0d1512;
+  --panel: #14231d;
+  --text: #e3f2ea;
+  --text-muted: #8fb3a4;
+  --accent: #37c98d;
+  --accent-strong: #26a873;
+  --ok: #4fd19b;
+  --warn: #d9c05c;
+  --danger: #ff7a6e;
+  --demo: #a8e6c8;
+  --focus: #7ff0c3;
+  --input-bg: #0f1b17;
+  --btn-bg: #17281f;
+  --glass: rgba(20, 35, 29, 0.74);
+  --glass-fallback: #12201b;
+  --node-bg: #14231d;
+  --node-stroke: #2f5c4a;
+  --edge-parent: #4d7a67;
+  --edge-ref: #37c98d;
+  --edge-derived: #7ad0a8;
+  --edge-related: #8fb3a4;
+  --path: #7df0c4;
+  --shader-glow: #37c98d;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  height: 100%;
+}
+
+/* Grain: inline SVG feTurbulence at 3.5% opacity, never intercepts input */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* Global focus visibility */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Scrollbars themed */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 40%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Reduced motion: honors both the OS preference and the in-app Assist toggle */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Popover used by the dock export menu (body-level) */
+.popover {
+  position: fixed;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  background: var(--glass-fallback);
+  border: 1px solid var(--refract);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.5);
+}
+.popover button {
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.popover button:hover,
+.popover button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: none;
+}
+
+/* Keyboard-accessible SVG node focus rings (SVG outline support) */
+.node:focus-visible {
+  outline: none;
+}
