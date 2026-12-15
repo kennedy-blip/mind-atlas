@@ -1,6 +1,5 @@
 package com.mindatlas.app
 
-import android.os.Build
 import android.webkit.WebView
 import com.getcapacitor.BridgeActivity
 

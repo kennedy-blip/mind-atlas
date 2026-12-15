@@ -70,8 +70,26 @@ jobs:
       - name: Build release APK (Gradle)
         working-directory: android
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+          LOG="$RUNNER_TEMP/gradle-assemble.log"
+          if ! ./gradlew assembleRelease --stacktrace 2>&1 | tee "$LOG"; then
+            {
+              echo "## Gradle assembleRelease failed"
+              echo ""
+              echo '```'
+              grep -E '^e: |What went wrong|FAILURE:|Could not |Unresolved reference|error:' "$LOG" | head -40 || true
+              echo "--- last lines ---"
+              tail -40 "$LOG"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            FIRST_ERR="$(grep -m1 -E '^e: ' "$LOG" || true)"
+            if [ -z "$FIRST_ERR" ]; then
+              FIRST_ERR="$(grep -m1 -A2 'What went wrong' "$LOG" | tr '\n' ' ' || true)"
+            fi
+            echo "::error title=Gradle assembleRelease failed::${FIRST_ERR:-See step summary for details}"
+            exit 1
+          fi
 
       # 7. Measure the ACTUAL artifact: path, byte length, SHA-256, signing.
       #    Never prints expected success output — every value comes from the
