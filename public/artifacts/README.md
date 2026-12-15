@@ -12,6 +12,8 @@ values measured from the bytes Gradle produced — never hard-coded:
 {
   "url": "https://github.com/<owner>/<repo>/actions/runs/<id>/artifacts",
   "version": "1.0.0-build.71",
+  "buildType": "release",
+  "gitTag": "v1.0.0-build.71",
   "filename": "app-release-unsigned.apk",
   "byteLength": 1234567,
   "checksumSha256": "<64 hex chars, sha256 of the actual APK bytes>",
@@ -21,6 +23,9 @@ values measured from the bytes Gradle produced — never hard-coded:
   "publishedAt": "2026-01-01T00:00:00Z"
 }
 ```
+
+The APK Download Hub renders a **RELEASE APK** tag chip from `buildType` +
+`gitTag` (falling back to `v<version>`), alongside the signed/unsigned state.
 
 Rules:
 

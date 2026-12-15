@@ -10,6 +10,7 @@
     resolveArtifactState,
     downloadAndVerify,
     qrSvg,
+    currentReleaseTag,
     PACKAGE_ID,
     APP_VERSION
   } from '../lib/services/ApkArtifactService.js';
@@ -94,11 +95,20 @@
   {:else if state.kind === 'manifest'}
     {@const m = state.manifest}
     <div class="artifact verified-artifact">
-      <h3>CI artifact configured</h3>
+      <div class="release-head">
+        <span class="release-tag" role="status">RELEASE APK</span>
+        <span class="release-tag ghost">{m.gitTag}</span>
+        <span class="release-tag ghost">{(m.buildType || 'release').toUpperCase()}</span>
+        <span class="release-tag {m.signed ? 'signed' : 'unsigned'}">
+          {m.signed ? 'SIGNED' : 'UNSIGNED'}
+        </span>
+      </div>
+      <h3>CI release artifact configured</h3>
       <table>
         <tbody>
           <tr><td>File</td><td><code>{m.filename}</code></td></tr>
           <tr><td>Version</td><td>{m.version}</td></tr>
+          <tr><td>Release tag</td><td><code>{m.gitTag}</code> · build type: {m.buildType || 'release'}</td></tr>
           <tr><td>Byte length</td><td>{m.byteLength.toLocaleString()} bytes</td></tr>
           <tr><td>SHA-256 (manifest)</td><td><code class="sha">{m.checksumSha256}</code></td></tr>
           <tr>
@@ -137,16 +147,25 @@
     </div>
   {:else}
     <div class="artifact bootstrap">
-      <h3>Bootstrap Package — install the CI build for the native app</h3>
+      <div class="release-head">
+        <span class="release-tag" role="status">RELEASE APK</span>
+        <span class="release-tag ghost">{currentReleaseTag()}</span>
+        <span class="release-tag ghost">BUILT BY CI</span>
+        <span class="release-tag unsigned">AWAITING ARTIFACT</span>
+      </div>
+      <h3>Bootstrap Package — install the CI release build for the native app</h3>
       <p class="muted">
-        No CI artifact manifest is configured at <code>/artifacts/manifest.json</code>, so there is
-        <strong>no APK to offer</strong> — and this app will not fabricate one. The button below
-        produces a real <strong>.zip</strong> with build instructions, package/version metadata, and
-        the CI workflow steps. <strong>It is NOT an installable Android application.</strong>
+        The RELEASE APK for tag <code>{currentReleaseTag()}</code> is produced by
+        <code>.github/workflows/build-and-bundle-apk.yml</code>. No artifact manifest is configured
+        at <code>/artifacts/manifest.json</code> yet, so there is <strong>no APK to offer</strong> —
+        and this app will not fabricate one. The button below produces a real <strong>.zip</strong>
+        with build instructions, package/version metadata, and the CI workflow steps.
+        <strong>It is NOT an installable Android application.</strong>
       </p>
       <table>
         <tbody>
           <tr><td>File</td><td><code>{state.filename}</code></td></tr>
+          <tr><td>Release tag</td><td><code>{currentReleaseTag()}</code> · package {PACKAGE_ID}</td></tr>
           <tr><td>Type</td><td>application/zip (NOT an APK)</td></tr>
           <tr><td>Byte length</td><td>{state.byteLength.toLocaleString()} bytes</td></tr>
           <tr><td>SHA-256 (computed)</td><td><code class="sha">{state.sha256}</code></td></tr>
@@ -243,6 +262,38 @@
     flex-direction: column;
     gap: 10px;
     background: color-mix(in srgb, var(--panel) 55%, transparent);
+  }
+  .release-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--refract);
+  }
+  .release-tag {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    border: 1.5px solid currentColor;
+    border-radius: 999px;
+    padding: 3px 11px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .release-tag.ghost {
+    color: var(--text-muted);
+    background: transparent;
+    font-weight: 700;
+    border-width: 1px;
+  }
+  .release-tag.signed {
+    color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 12%, transparent);
+  }
+  .release-tag.unsigned {
+    color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 12%, transparent);
   }
   .artifact.bootstrap {
     border-color: color-mix(in srgb, var(--warn) 60%, var(--refract));

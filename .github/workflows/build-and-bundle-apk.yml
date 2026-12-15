@@ -3,6 +3,7 @@ name: Build and Bundle APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -116,14 +117,18 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 30
 
-      - name: Publish artifact manifest (filename, size, checksum, signing)
+      - name: Publish artifact manifest (filename, size, checksum, signing, release tag)
         run: |
           set -euo pipefail
           mkdir -p public/artifacts
+          APP_VERSION="$(node -p "require('./package.json').version")"
+          RELEASE_TAG="v${APP_VERSION}"
           cat > public/artifacts/manifest.json <<EOF
           {
             "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts",
-            "version": "$(node -p "require('./package.json').version")",
+            "version": "${APP_VERSION}",
+            "buildType": "release",
+            "gitTag": "${RELEASE_TAG}",
             "filename": "${{ steps.apk.outputs.basename }}",
             "byteLength": ${{ steps.apk.outputs.bytes }},
             "checksumSha256": "${{ steps.apk.outputs.sha256 }}",
@@ -133,7 +138,7 @@ jobs:
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF
-          echo "Manifest written:"
+          echo "Manifest written (release tag ${RELEASE_TAG}):"
           cat public/artifacts/manifest.json
 
       - name: Upload artifact manifest
@@ -146,14 +151,16 @@ jobs:
       - name: Summary
         run: |
           {
-            echo "## MIND-ATLAS APK build"
+            echo "## MIND-ATLAS RELEASE APK build"
             echo ""
             echo "| Field | Value |"
             echo "| --- | --- |"
+            echo "| Release tag | \`v$(node -p "require('./package.json').version")\` |"
+            echo "| Build type | release |"
             echo "| Filename | \`${{ steps.apk.outputs.basename }}\` |"
             echo "| Byte length | ${{ steps.apk.outputs.bytes }} |"
             echo "| SHA-256 | \`${{ steps.apk.outputs.sha256 }}\` |"
             echo "| Signed | ${{ steps.apk.outputs.signed }} |"
             echo ""
-            echo "The APK above was uploaded as a workflow artifact. An unsigned build must be signed with \`apksigner\` before installation."
+            echo "The RELEASE APK above was uploaded as a workflow artifact. An unsigned build must be signed with \`apksigner\` before installation."
           } >> "$GITHUB_STEP_SUMMARY"

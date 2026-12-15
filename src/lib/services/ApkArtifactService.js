@@ -38,6 +38,8 @@ export async function loadArtifactManifest(fetchImpl = fetch) {
     return {
       url: manifest.url,
       version: String(manifest.version || APP_VERSION),
+      buildType: String(manifest.buildType || 'release'),
+      gitTag: manifest.gitTag ? String(manifest.gitTag) : `v${manifest.version || APP_VERSION}`,
       filename: String(manifest.filename || 'app-release.apk'),
       byteLength: Number(manifest.byteLength) || 0,
       checksumSha256: String(manifest.checksumSha256).toLowerCase().replace(/^sha-256:/i, ''),
@@ -189,7 +191,12 @@ export async function resolveArtifactState(fetchImpl = fetch) {
       note: 'Bootstrap Package — install the CI build for the native app. This archive is NOT an installable Android application.'
     };
   }
-  return { kind: 'manifest', manifest, bytes: null, sha256: '', byteLength: 0 };
+  return { kind: 'manifest', manifest, bytes: null, sha256: '', byteLength: 0, releaseTag: manifest.gitTag };
 }
 
-export default { loadArtifactManifest, downloadAndVerify, qrSvg, createBootstrapPackage, resolveArtifactState, ARTIFACT_MANIFEST_URL, PACKAGE_ID, APP_VERSION };
+/** The release tag this build ships under (v + package version). */
+export function currentReleaseTag() {
+  return `v${APP_VERSION}`;
+}
+
+export default { loadArtifactManifest, downloadAndVerify, qrSvg, createBootstrapPackage, resolveArtifactState, currentReleaseTag, ARTIFACT_MANIFEST_URL, PACKAGE_ID, APP_VERSION };
