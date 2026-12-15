@@ -99,7 +99,7 @@ function ensureTreeRoot(nodes, edges, rootNodeId) {
 
 /**
  * Tree layout: stable breadth-first levels; sibling order uses order then ID.
- * Returns Map<nodeId, {xMilli, yMilli}> (integer milli-pixels).
+ * Returns Map<nodeId, {x, y}> (integer milli-pixels — same shape as node.positionMilli).
  */
 export function layoutTree(nodes, edges, rootNodeId, collapsedSet = new Set()) {
   const positions = new Map();
@@ -130,7 +130,7 @@ export function layoutTree(nodes, edges, rootNodeId, collapsedSet = new Set()) {
   const place = (id, left, depth) => {
     const width = subtreeWidth(id);
     const centerX = left + width / 2;
-    positions.set(id, { xMilli: Math.round(centerX * 1000), yMilli: Math.round(depth * depthGap * 1000) });
+    positions.set(id, { x: Math.round(centerX * 1000), y: Math.round(depth * depthGap * 1000) });
     if (collapsedSet.has(id)) return;
     const kids = (children.get(id) || []).filter((c) => nodeIds.has(c));
     let cursor = left;
@@ -147,7 +147,7 @@ export function layoutTree(nodes, edges, rootNodeId, collapsedSet = new Set()) {
   const sortedIds = nodes.map((n) => n.id).sort(compareIds);
   for (const id of sortedIds) {
     if (!positions.has(id)) {
-      positions.set(id, { xMilli: Math.round((subtreeWidth(root) + 260) * 1000), yMilli: Math.round(orphanY * 1000) });
+      positions.set(id, { x: Math.round((subtreeWidth(root) + 260) * 1000), y: Math.round(orphanY * 1000) });
       orphanY += depthGap;
     }
   }
@@ -164,7 +164,7 @@ export function layoutRadial(nodes, edges, rootNodeId, collapsedSet = new Set())
   const { children } = buildChildren(nodes, edges, root);
   const nodeIds = new Set(nodes.map((n) => n.id));
 
-  positions.set(root, { xMilli: 0, yMilli: 0 });
+  positions.set(root, { x: 0, y: 0 });
 
   // BFS assigning angular sectors per subtree.
   const subtreeLeafCount = new Map();
@@ -183,8 +183,8 @@ export function layoutRadial(nodes, edges, rootNodeId, collapsedSet = new Set())
       const angle = (angleStart + angleEnd) / 2;
       const radius = depth * RING_GAP;
       positions.set(id, {
-        xMilli: Math.round(Math.cos(angle) * radius * 1000),
-        yMilli: Math.round(Math.sin(angle) * radius * 1000)
+        x: Math.round(Math.cos(angle) * radius * 1000),
+        y: Math.round(Math.sin(angle) * radius * 1000)
       });
     }
     if (collapsedSet.has(id)) return;
@@ -206,8 +206,8 @@ export function layoutRadial(nodes, edges, rootNodeId, collapsedSet = new Set())
     if (!positions.has(id)) {
       const radius = 2 * RING_GAP + 160;
       positions.set(id, {
-        xMilli: Math.round(Math.cos(orphanAngle) * radius * 1000),
-        yMilli: Math.round(Math.sin(orphanAngle) * radius * 1000)
+        x: Math.round(Math.cos(orphanAngle) * radius * 1000),
+        y: Math.round(Math.sin(orphanAngle) * radius * 1000)
       });
       orphanAngle += 0.6;
     }
@@ -226,8 +226,8 @@ export function layoutGrid(nodes) {
     const col = i % cols;
     const row = Math.floor(i / cols);
     positions.set(node.id, {
-      xMilli: Math.round(col * GRID_CELL_W * 1000),
-      yMilli: Math.round(row * GRID_CELL_H * 1000)
+      x: Math.round(col * GRID_CELL_W * 1000),
+      y: Math.round(row * GRID_CELL_H * 1000)
     });
   });
   return positions;
@@ -250,7 +250,7 @@ export function forceSeedPositions(nodes) {
     const idxAngle = (i / Math.max(1, sorted.length)) * Math.PI * 2;
     const x = Math.cos(angle) * radius + Math.cos(idxAngle) * 80;
     const y = Math.sin(angle) * radius + Math.sin(idxAngle) * 80;
-    positions.set(node.id, { xMilli: Math.round(x * 1000), yMilli: Math.round(y * 1000) });
+    positions.set(node.id, { x: Math.round(x * 1000), y: Math.round(y * 1000) });
   });
   return positions;
 }
@@ -261,8 +261,9 @@ export function forceIterate(nodes, edges, positions, iterations = 120) {
   const points = new Map();
   const sortedNodes = [...nodes].sort((a, b) => compareIds(a.id, b.id));
   for (const n of sortedNodes) {
-    const p = positions.get(n.id) || { xMilli: 0, yMilli: 0 };
-    points.set(n.id, { x: p.xMilli / 1000, y: p.yMilli / 1000, vx: 0, vy: 0 });
+    const p = positions.get(n.id) || { x: 0, y: 0 };
+    // positions are integer milli-pixels; points are float pixels.
+    points.set(n.id, { x: p.x / 1000, y: p.y / 1000, vx: 0, vy: 0 });
   }
   const links = [];
   const seen = new Set();
@@ -333,7 +334,7 @@ export function forceIterate(nodes, edges, positions, iterations = 120) {
 
   const out = new Map();
   for (const [id, p] of points) {
-    out.set(id, { xMilli: Math.round(p.x * 1000), yMilli: Math.round(p.y * 1000) });
+    out.set(id, { x: Math.round(p.x * 1000), y: Math.round(p.y * 1000) });
   }
   return out;
 }

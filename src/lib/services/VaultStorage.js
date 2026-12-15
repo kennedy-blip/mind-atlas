@@ -124,6 +124,9 @@ async function withStore(name, mode, fn) {
     result = await fn(store, tx);
     await done;
   } catch (err) {
+    // The abort below rejects `done`; mark it handled so the abort never
+    // surfaces as an unhandled "IndexedDB transaction aborted" page error.
+    done.catch(() => {});
     try {
       tx.abort();
     } catch {
@@ -139,6 +142,21 @@ async function withStore(name, mode, fn) {
   return result;
 }
 
+/**
+ * Deep-plain snapshot for writes. Callers pass live Svelte $state values
+ * (Proxies); IndexedDB's structured clone rejects Proxy exotic objects with
+ * a synchronous DataCloneError, which aborts the whole transaction. The vault
+ * data model is JSON-safe by contract (MIND-ATLAS://v1 packs, GraphExport),
+ * so a JSON round-trip yields a cloneable plain tree and strips proxies.
+ */
+function toStorable(value) {
+  const json = JSON.stringify(value);
+  if (json === undefined) {
+    throw new VaultError('Value cannot be serialized for the vault.', 'NOT_SERIALIZABLE');
+  }
+  return JSON.parse(json);
+}
+
 function safeRecord(record, storeName) {
   if (!record || typeof record !== 'object') {
     throw new VaultError(`Corrupted record in "${storeName}": not an object.`, 'CORRUPT_RECORD');
@@ -150,7 +168,7 @@ function safeRecord(record, storeName) {
 
 export const vault = {
   async put(storeName, record) {
-    return withStore(storeName, 'readwrite', (store) => requestToPromise(store.put(safeRecord(record, storeName))));
+    return withStore(storeName, 'readwrite', (store) => requestToPromise(store.put(toStorable(safeRecord(record, storeName)))));
   },
 
   async get(storeName, key) {
@@ -202,12 +220,12 @@ export const vault = {
     for (const node of nodes) {
       const key = `${workspaceId}::node::${node.id}`;
       keep.add(key);
-      store.put({ entityKey: key, workspaceId, entityType: 'node', id: node.id, data: node });
+      store.put(toStorable({ entityKey: key, workspaceId, entityType: 'node', id: node.id, data: node }));
     }
     for (const edge of edges) {
       const key = `${workspaceId}::edge::${edge.id}`;
       keep.add(key);
-      store.put({ entityKey: key, workspaceId, entityType: 'edge', id: edge.id, data: edge });
+      store.put(toStorable({ entityKey: key, workspaceId, entityType: 'edge', id: edge.id, data: edge }));
     }
     for (const oldKey of existing) {
       if (!keep.has(oldKey)) store.delete(oldKey);

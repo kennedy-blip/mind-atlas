@@ -22,8 +22,9 @@ function runForce(nodes, edges, seedPositions, iterations) {
   const sortedNodes = [...nodes].sort((a, b) => compareIds(a.id, b.id));
   const points = new Map();
   for (const n of sortedNodes) {
-    const p = (seedPositions && seedPositions[n.id]) || { xMilli: 0, yMilli: 0 };
-    points.set(n.id, { x: p.xMilli / 1000, y: p.yMilli / 1000, vx: 0, vy: 0 });
+    const p = (seedPositions && seedPositions[n.id]) || { x: 0, y: 0 };
+    // seed positions are integer milli-pixels; points are float pixels.
+    points.set(n.id, { x: p.x / 1000, y: p.y / 1000, vx: 0, vy: 0 });
   }
 
   const links = [];
@@ -91,7 +92,7 @@ function runForce(nodes, edges, seedPositions, iterations) {
 
   const out = {};
   for (const [id, p] of points) {
-    out[id] = { xMilli: Math.round(p.x * 1000), yMilli: Math.round(p.y * 1000) };
+    out[id] = { x: Math.round(p.x * 1000), y: Math.round(p.y * 1000) };
   }
   return out;
 }
