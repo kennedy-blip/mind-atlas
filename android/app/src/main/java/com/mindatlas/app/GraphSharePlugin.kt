@@ -76,12 +76,12 @@ class GraphSharePlugin : Plugin() {
             return
         }
 
-        val context = context ?: run {
+        val appContext = context ?: run {
             call.reject("Android context unavailable.", "NO_CONTEXT")
             return
         }
 
-        val dir = File(context.cacheDir, SHARE_DIR)
+        val dir = File(appContext.cacheDir, SHARE_DIR)
         if (!dir.exists() && !dir.mkdirs()) {
             call.reject("Could not create the app cache share directory.", "CACHE_UNAVAILABLE")
             return
@@ -103,7 +103,7 @@ class GraphSharePlugin : Plugin() {
         }
 
         val uri = try {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+            FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", target)
         } catch (e: IllegalArgumentException) {
             target.delete()
             call.reject("FileProvider could not expose the file: ${e.message}", "PROVIDER_ERROR")
@@ -121,8 +121,17 @@ class GraphSharePlugin : Plugin() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
+        // Capacitor's Plugin base class has no startActivity(Intent); the host
+        // activity must launch the chooser (no NEW_TASK flag required).
+        val hostActivity = getActivity()
+        if (hostActivity == null) {
+            target.delete()
+            call.reject("Host activity unavailable — the share sheet cannot be shown right now.", "NO_ACTIVITY")
+            return
+        }
+
         try {
-            startActivity(chooser)
+            hostActivity.startActivity(chooser)
         } catch (e: ActivityNotFoundException) {
             target.delete()
             call.reject(
@@ -146,12 +155,12 @@ class GraphSharePlugin : Plugin() {
 
     @PluginMethod
     fun clearSharedFiles(call: PluginCall) {
-        val context = context
-        if (context == null) {
+        val appContext = context
+        if (appContext == null) {
             call.reject("Android context unavailable.", "NO_CONTEXT")
             return
         }
-        val dir = File(context.cacheDir, SHARE_DIR)
+        val dir = File(appContext.cacheDir, SHARE_DIR)
         var removed = 0
         if (dir.isDirectory) {
             dir.listFiles()?.forEach { f ->
