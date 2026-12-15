@@ -113,7 +113,6 @@ class GraphSharePlugin : Plugin() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_FILENAME, sanitized)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 

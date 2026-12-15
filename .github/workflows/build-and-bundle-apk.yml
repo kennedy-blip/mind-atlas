@@ -83,11 +83,17 @@ jobs:
               tail -40 "$LOG"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            FIRST_ERR="$(grep -m1 -E '^e: ' "$LOG" || true)"
+            FIRST_ERR="$(grep -E '^e: ' "$LOG" | head -20 || true)"
             if [ -z "$FIRST_ERR" ]; then
               FIRST_ERR="$(grep -m1 -A2 'What went wrong' "$LOG" | tr '\n' ' ' || true)"
             fi
-            echo "::error title=Gradle assembleRelease failed::${FIRST_ERR:-See step summary for details}"
+            ANN=""
+            while IFS= read -r line; do
+              line="${line//%/%25}"
+              if [ -n "$ANN" ]; then ANN="${ANN}%0A"; fi
+              ANN="${ANN}${line}"
+            done <<< "$FIRST_ERR"
+            echo "::error title=Gradle assembleRelease failed::${ANN:-See step summary for details}"
             exit 1
           fi
 
