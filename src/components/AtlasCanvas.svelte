@@ -332,7 +332,7 @@
         gx = Math.round(gx / snap) * snap;
         gy = Math.round(gy / snap) * snap;
       }
-      node.positionMilli = { xMilli: Math.round(gx * 1000), yMilli: Math.round(gy * 1000) };
+      node.positionMilli = { x: Math.round(gx * 1000), y: Math.round(gy * 1000) };
       s.nodes = [...s.nodes];
     }
   }
@@ -347,7 +347,7 @@
       const node = atlas.nodeById(d.nodeId);
       if (node) {
         // persist integer milli positions (undoable as a move action)
-        atlas.moveNode(node.id, { x: node.positionMilli.x / 1000, y: node.positionMilli.y / 1000 }).catch(() => {});
+        atlas.moveNode(node.id, { x: node.positionMilli.x, y: node.positionMilli.y }).catch(() => {});
       }
     }
   }
@@ -930,7 +930,7 @@
       <rect width="160" height="110" rx="8" class="mm-bg" />
       {#each s.nodes as n (n.id)}
         {@const p = minimapPoint(n)}
-        <circle cx={p.x} cy={p.y} r={selectedSet.has(n.id) ? 3.4 : 2} class:mm-node class:sel={selectedSet.has(n.id)} class:path={pathSet.has(n.id)} />
+        <circle cx={p.x} cy={p.y} r={selectedSet.has(n.id) ? 3.4 : 2} class="mm-node" class:sel={selectedSet.has(n.id)} class:path={pathSet.has(n.id)} />
       {/each}
       {#if minimapViewport()}
         {@const vp = minimapViewport()}

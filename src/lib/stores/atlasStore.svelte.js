@@ -49,7 +49,10 @@ function nowMs() {
 }
 
 function clone(value) {
-  return typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+  // JSON round-trip: the state graph is JSON-safe by contract, and
+  // structuredClone rejects Svelte $state Proxy objects (DataCloneError).
+  const json = JSON.stringify(value);
+  return json === undefined ? undefined : JSON.parse(json);
 }
 
 function byId(a, b) {
@@ -65,6 +68,28 @@ function slug(text) {
 }
 
 /* ------------------------------------------------------------------ demo */
+
+/**
+ * Heal positionMilli shapes written by older builds: some producers stored
+ * { xMilli, yMilli } instead of the { x, y } convention the renderer reads,
+ * and a few paths produced non-finite values. Returns counts of repairs.
+ */
+function normalizePositions(nodes) {
+  let renamed = 0;
+  let invalid = 0;
+  for (const n of nodes) {
+    const p = n.positionMilli;
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) continue;
+    if (p && Number.isFinite(p.xMilli) && Number.isFinite(p.yMilli)) {
+      n.positionMilli = { x: p.xMilli, y: p.yMilli };
+      renamed++;
+    } else {
+      n.positionMilli = { x: 0, y: 0 };
+      invalid++;
+    }
+  }
+  return { renamed, invalid };
+}
 
 function buildDemoWorkspace() {
   const t = nowMs();
@@ -164,7 +189,7 @@ function buildDemoWorkspace() {
   // deterministic initial positions via tree layout
   const positions = computeLayout('tree', nodes, edges, 'demo_root', new Set());
   for (const n of nodes) {
-    const p = positions.get(n.id) || { xMilli: 0, yMilli: 0 };
+    const p = positions.get(n.id) || { x: 0, y: 0 };
     n.positionMilli = p;
   }
   nodes.forEach((n, i) => (n.order = i));
@@ -308,7 +333,9 @@ function createStore() {
   function schedulePersist() {
     persistChain = persistChain.then(() => persistCurrent().catch((err) => {
       s.storageStatus = err instanceof VaultError && err.code === 'QUOTA_EXCEEDED' ? 'quota-exceeded' : 'error';
-      s.initError = String(err && err.message ? err.message : err);
+      // Toast only: initError swaps the whole workspace surface for the
+      // full-screen banner, which would unmount a perfectly editable graph.
+      toast(`Persistence failed: ${err && err.message ? err.message : err}`, 'error', 6000);
     }));
     return persistChain;
   }
@@ -510,6 +537,19 @@ function createStore() {
           s.nodes = entities.filter((e) => e.entityType === 'node').map((e) => e.data);
           s.edges = entities.filter((e) => e.entityType === 'edge').map((e) => e.data);
         }
+      }
+      // Heal positions persisted by older builds before first render.
+      const healed = normalizePositions(s.nodes);
+      if (healed.invalid > 0) recomputeLayoutPositions(true);
+      if (healed.renamed > 0 || healed.invalid > 0) {
+        if (s.activeWorkspaceId) await vault.putEntities(s.activeWorkspaceId, s.nodes, s.edges);
+        toast(
+          healed.invalid > 0
+            ? `Repaired ${healed.invalid} node position(s) that were invalid and re-laid out the view.`
+            : `Repaired ${healed.renamed} node position(s) saved by an older build.`,
+          'info',
+          6000
+        );
       }
       s.storageStatus = 'ok';
       s.storageInfo = await vault.inventory();
@@ -758,12 +798,16 @@ function createStore() {
     const parent = parentId || (s.selectedNodeId !== s.nodes.find((n) => n.id === ws.rootNodeId)?.id ? s.selectedNodeId : null);
     const siblings = parent ? childrenOf(parent) : [];
     const order = parent ? siblings.length : s.nodes.length;
-    let position = { xMilli: 0, yMilli: 0 };
+    const finite = (v) => (Number.isFinite(v) ? v : 0);
+    let position = { x: 0, y: 0 };
     if (parent) {
-      const pp = nodeById(parent)?.positionMilli || { xMilli: 0, yMilli: 0 };
-      position = { xMilli: pp.xMilli + 320000, yMilli: pp.yMilli + siblings.length * 110000 };
+      const pp = nodeById(parent)?.positionMilli;
+      position = {
+        x: finite(pp?.x) + 320000,
+        y: finite(pp?.y) + siblings.length * 110000
+      };
     } else {
-      position = { xMilli: s.nodes.length * 60000, yMilli: 0 };
+      position = { x: s.nodes.length * 60000, y: 0 };
     }
     const node = {
       id,
@@ -838,7 +882,7 @@ function createStore() {
     }
     pushUndo('move-node');
     // integer milli positions only — never persist floats as graph truth
-    node.positionMilli = { xMilli: Math.round(positionMilli.x), yMilli: Math.round(positionMilli.y) };
+    node.positionMilli = { x: Math.round(positionMilli.x), y: Math.round(positionMilli.y) };
     node.updatedAt = nowMs();
     s.nodes = [...s.nodes];
     syncOp('node', id, 'node.upsert', { id, positionMilli: node.positionMilli });
@@ -1047,7 +1091,7 @@ function createStore() {
           }
           for (const n of s.nodes) {
             const p = ev.data.positions[n.id];
-            if (p) n.positionMilli = { xMilli: Math.round(p.xMilli), yMilli: Math.round(p.yMilli) };
+            if (p) n.positionMilli = { x: Math.round(p.x), y: Math.round(p.y) };
           }
           s.nodes = [...s.nodes];
           schedulePersist();
@@ -1355,6 +1399,8 @@ function createStore() {
     s.nodes = clone(rev.nodes);
     s.edges = clone(rev.edges);
     s.layoutMode = ws.layoutMode || 'tree';
+    const healed = normalizePositions(s.nodes);
+    if (healed.invalid > 0) recomputeLayoutPositions(true);
     if (s.selectedNodeId && !nodeById(s.selectedNodeId)) s.selectedNodeId = ws.rootNodeId;
     await persistCurrent();
     runStructureAudit();
@@ -1425,7 +1471,7 @@ function createStore() {
         body: n.body,
         tags: [...n.tags],
         sourceNotes: [],
-        positionMilli: { xMilli: 0, yMilli: 0 },
+        positionMilli: { x: 0, y: 0 },
         order: i,
         collapsed: false,
         createdAt: t,
@@ -1477,7 +1523,7 @@ function createStore() {
         }
       }
       const positions = computeLayout('tree', nodes, edges, workspace.rootNodeId, new Set());
-      for (const n of nodes) n.positionMilli = positions.get(n.id) || { xMilli: 0, yMilli: 0 };
+      for (const n of nodes) n.positionMilli = positions.get(n.id) || { x: 0, y: 0 };
 
       s.workspaces = [...s.workspaces, workspace];
       s.activeWorkspaceId = wsId;
@@ -1528,7 +1574,7 @@ function createStore() {
         body: n.body,
         tags: [...n.tags],
         sourceNotes: [],
-        positionMilli: { xMilli: 0, yMilli: 0 },
+        positionMilli: { x: 0, y: 0 },
         order: s.nodes.length + nodes.length,
         collapsed: false,
         createdAt: t,
@@ -1547,7 +1593,7 @@ function createStore() {
     }
     const mergedNodes = [...s.nodes, ...nodes];
     const positions = computeLayout(ws.layoutMode || 'tree', mergedNodes, [...s.edges, ...edges], ws.rootNodeId, new Set());
-    for (const n of nodes) n.positionMilli = positions.get(n.id) || { xMilli: 0, yMilli: 0 };
+    for (const n of nodes) n.positionMilli = positions.get(n.id) || { x: 0, y: 0 };
     s.nodes = mergedNodes;
     s.edges = [...s.edges, ...edges];
     await vault.putEntities(ws.id, s.nodes, s.edges);
