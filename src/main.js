@@ -11,6 +11,22 @@ const app = mount(App, { target: document.getElementById('app') });
 
 // PWA update prompt — deferred while an export/edit is processing.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // With skipWaiting the plugin's "waiting" event may never fire, so watch
+  // controllerchange: when a NEW worker takes control of this page, offer
+  // the reload prompt. The first claim (initial install) is not an update.
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('mind-atlas:sw-update-ready'));
+    window.dispatchEvent(
+      new CustomEvent('mind-atlas:toast', {
+        detail: { message: 'A new version of MIND-ATLAS is active — reload when your current edit finishes.', tone: 'info' }
+      })
+    );
+  });
   import('virtual:pwa-register')
     .then(({ registerSW }) => {
       registerSW({

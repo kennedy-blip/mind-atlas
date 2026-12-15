@@ -100,6 +100,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,glsl}'],
+        // Activate each new service worker immediately and take control of
+        // open tabs. Without this, prompt-mode leaves the new worker in
+        // "waiting" forever (nothing ever posts SKIP_WAITING), so a plain
+        // reload keeps being served the old precached bundle.
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/artifacts\//, /^\/api\//],
         runtimeCaching: [
